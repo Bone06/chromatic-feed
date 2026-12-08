@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { createFeed } from '../src/feed.js'
+import { verifyActiveFeedFiles } from '../src/feed-files.js'
 import { getPreviousFeed } from '../src/previous-feed.js'
 import { signFeed, verifyFeedSignature } from '../src/signature.js'
 
@@ -123,6 +124,17 @@ test('key rotation preserves historical verification and stops remote and local 
   }), true)
 
   const rotatedSigner = { keyId: 'next-key', publicJwk: nextPublicKey }
+  const publicKeyPath = join(directory, 'feed-public-key.json')
+  const writeActiveKey = ({ keyId, publicJwk }) => writeFile(publicKeyPath, JSON.stringify({
+    algorithm: 'ECDSA-P256-SHA256', keyId, jwk: publicJwk
+  }))
+  await writeActiveKey(activeSigner)
+  assert.deepEqual(await verifyActiveFeedFiles({ feedPath: localPath, publicKeyPath }), feed)
+  await writeActiveKey(rotatedSigner)
+  await assert.rejects(
+    verifyActiveFeedFiles({ feedPath: localPath, publicKeyPath }),
+    /Untrusted feed signing key/
+  )
   assert.equal(await getPreviousFeed({
     localPath,
     activeSigner: rotatedSigner

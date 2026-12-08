@@ -1,6 +1,14 @@
 import { readFile } from 'node:fs/promises'
 import { validateFeed } from './feed.js'
-import { verifyFeedSignature } from './signature.js'
+import { loadPublicKeyConfiguration, verifyFeedSignature } from './signature.js'
+
+export const verifyActiveFeedFiles = async ({ feedPath, publicKeyPath }) => {
+  const { keyId, jwk } = await loadPublicKeyConfiguration(publicKeyPath)
+  return verifyFeedFiles({
+    feedPath,
+    trustedPublicKeys: { __proto__: null, [keyId]: jwk }
+  })
+}
 
 export const verifyFeedFiles = async ({ feedPath, trustedPublicKeys }) => {
   const [feedText, signatureText] = await Promise.all([

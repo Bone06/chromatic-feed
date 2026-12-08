@@ -175,6 +175,10 @@ and detached signature have all been verified.
 
 ## Local health monitoring
 
+The production monitor accepts only the key configured in
+`keys/feed-public-key.json`. Historical verification can still use the
+archived public keys through the standalone verifier.
+
 The health service verifies the active feed, detached signature and full schema
 without network or private-key access. It fails when `generatedAt` is more than
 three hours old, allowing a temporary missed hourly generation while detecting

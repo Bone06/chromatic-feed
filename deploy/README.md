@@ -2,7 +2,7 @@
 
 The production host is Debian 13 with Caddy. Chromatic Feed runs as the
 non-login `chromium-feed` system account and uses the system-wide,
-APT-managed Node.js 24 LTS installation from NodeSource at `/usr/bin/node`.
+APT-managed Node.js 26 LTS installation from NodeSource at `/usr/bin/node`.
 A separate interactive user's NVM installation is not part of the service
 runtime. The application requires Node.js 24.11.0 or newer and also enforces
 that minimum at runtime.
@@ -57,13 +57,12 @@ the active path is a symlink, every later activation is one atomic rename.
 
 ## Application updates
 
-For the next coordinated notifier release after 4.1.0, the audited feed update
-must be deployed on Node.js 26 LTS. The official LTS transition is scheduled for
-2026-10-28; verify the actual published LTS status and package-source availability
-before upgrading. Record the exact 26.x patch and the runtime used by both systemd
-services, not only the interactive shell. Run staged tests and verify manual and
-scheduled publication, signatures and health on that runtime. This release gate
-does not change the code's Node.js 24.11.0 minimum or authorize a host update now.
+The production host was upgraded to NodeSource Node.js 26.14.0 on 2026-12-08.
+The staged feed tests and manual and scheduled publication, signature, and
+health checks passed on that runtime. Recheck the installed security patch
+level and both systemd services before the next release. The application still
+supports Node.js 24.11.0 or newer; the production upgrade did not change its
+minimum runtime requirement.
 See the notifier's [release gates](https://github.com/Bone06/chromium-notifier/blob/master/RELEASE_CHECKLIST.md).
 
 Build the deployment archive from a reviewed Git commit, transfer it to the

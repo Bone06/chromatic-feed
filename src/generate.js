@@ -2,10 +2,7 @@ import './runtime-check.js'
 import { mkdir, rename, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { fetchHibbikiRelease } from './adapters/hibbiki-win64.js'
-import { fetchGoogleSnapshot, SNAPSHOT_CONFIGS } from './adapters/google-snapshots.js'
-import { fetchMacchromeSource, MACCHROME_CONFIGS } from './adapters/macchrome.js'
-import { fetchRobRichSource } from './adapters/robrich.js'
+import { createSourceTasks } from './source-tasks.js'
 import { aggregateSources } from './aggregate.js'
 import { getPreviousFeed } from './previous-feed.js'
 import { getFeedOutputPath } from './paths.js'
@@ -34,25 +31,7 @@ const previousFeed = await getPreviousFeed({
   trustedPublicKeys
 })
 
-const tasks = [
-  {
-    run: () => fetchHibbikiRelease({ checkedAt: generatedAt }),
-    sourceId: 'hibbiki-chromium-win64'
-  },
-  ...MACCHROME_CONFIGS.map(config => ({
-    run: () => fetchMacchromeSource(config, { checkedAt: generatedAt }),
-    sourceId: config.id
-  })),
-  ...SNAPSHOT_CONFIGS.map(config => ({
-    run: () => fetchGoogleSnapshot(config, { checkedAt: generatedAt }),
-    sourceId: config.id
-  })),
-  {
-    run: () => fetchRobRichSource({ checkedAt: generatedAt }),
-    sourceId: 'robrich-chromium-clang'
-  }
-]
-
+const tasks = createSourceTasks(generatedAt)
 const { errors, feed } = await aggregateSources({ generatedAt, previousFeed, tasks })
 const feedText = `${JSON.stringify(feed, null, 2)}\n`
 const signature = signFeed({ feedText, ...signingMaterial })

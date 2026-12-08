@@ -265,8 +265,9 @@ feed must not advance the rollback watermark. These are validation rules for
 the existing v1 fields, not a schema change; build publication age is not limited.
 
 The health monitor checks source `lastSuccessAt` as well as feed generation.
-Any failed or over-age source makes health degraded and emits a warning. If no
-source has succeeded within the configured maximum age (three hours by default),
+Any failed, missing or over-age configured source makes health degraded and
+emits a warning. If no configured source has succeeded within the maximum age
+(three hours by default),
 the monitor fails even when the generator keeps publishing cached builds.
 Atomic publication, the
 15-minute signature/schema/freshness monitor, and a production smoke test using

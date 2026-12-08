@@ -12,6 +12,7 @@ export const parseMaxAgeSeconds = value => {
 export const getFeedHealth = ({
   feed,
   now = Date.now(),
+  expectedSourceIds = [],
   maxAgeSeconds = DEFAULT_MAX_AGE_SECONDS
 }) => {
   const generatedAt = Date.parse(feed.generatedAt)
@@ -31,6 +32,11 @@ export const getFeedHealth = ({
     throw new Error('Feed has no sources to monitor')
   }
   const warnings = []
+  const expectedSources = new Set(expectedSourceIds)
+  const presentSourceIds = new Set(feed.sources.map(source => source.id))
+  for (const id of expectedSources) {
+    if (!presentSourceIds.has(id)) warnings.push(`Source ${id}: missing from feed`)
+  }
   let recentSources = 0
   for (const source of feed.sources) {
     const successAt = Date.parse(source.lastSuccessAt)
@@ -38,7 +44,7 @@ export const getFeedHealth = ({
       throw new Error(`Source ${source.id} has an invalid lastSuccessAt`)
     }
     const recent = now - successAt <= maxAgeSeconds * 1000
-    if (recent) recentSources += 1
+    if (recent && (!expectedSources.size || expectedSources.has(source.id))) recentSources += 1
     if (source.stale || !recent) {
       warnings.push(`Source ${source.id}: ${recent ? 'refresh failed' : 'last success is too old'}`)
     }

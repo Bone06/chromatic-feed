@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { verifyFeedFiles } from './feed-files.js'
 import { getFeedHealth, parseMaxAgeSeconds } from './health.js'
 import { loadTrustedPublicKeys } from './signature.js'
+import { createSourceTasks } from './source-tasks.js'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const feedPath = process.env.PRODUCTION_FEED_PATH ||
@@ -14,7 +15,8 @@ const feed = await verifyFeedFiles({
   feedPath,
   trustedPublicKeys
 })
-const health = getFeedHealth({ feed, maxAgeSeconds })
+const expectedSourceIds = createSourceTasks(feed.generatedAt).map(task => task.sourceId)
+const health = getFeedHealth({ feed, maxAgeSeconds, expectedSourceIds })
 
 console.log(
   `${health.status === 'healthy' ? 'Healthy' : 'Degraded'} signed feed: ${feed.builds.length} builds, ` +

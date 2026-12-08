@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { getFeedHealth, parseMaxAgeSeconds } from '../src/health.js'
+import { createSourceTasks } from '../src/source-tasks.js'
 
 const freshFeed = (generatedAt, sources = [{ id: 'test', lastSuccessAt: generatedAt, stale: false }]) => ({ generatedAt, sources })
 
@@ -44,6 +45,23 @@ test('feed health validates the configured maximum age', () => {
   for (const value of ['', '0', '-1', '1.5', 'seconds', '999999999999999999999']) {
     assert.throws(() => parseMaxAgeSeconds(value), /positive integer/)
   }
+})
+
+test('configured sources missing from a fresh feed degrade health', () => {
+  const generatedAt = '2026-12-08T08:00:00.000Z'
+  const expectedSourceIds = createSourceTasks(generatedAt).map(task => task.sourceId)
+  assert.equal(new Set(expectedSourceIds).size, expectedSourceIds.length)
+  const sources = expectedSourceIds.map(id => ({ id, lastSuccessAt: generatedAt, stale: false }))
+  const options = { now: Date.parse(generatedAt), expectedSourceIds }
+  assert.equal(getFeedHealth({ ...options, feed: freshFeed(generatedAt, sources) }).status, 'healthy')
+  const [missing, ...present] = sources
+  const health = getFeedHealth({ ...options, feed: freshFeed(generatedAt, present) })
+  assert.equal(health.status, 'degraded')
+  assert.deepEqual(health.warnings, [`Source ${missing.id}: missing from feed`])
+  assert.throws(() => getFeedHealth({
+    ...options,
+    feed: freshFeed(generatedAt, [{ ...missing, id: 'old-source' }])
+  }), /All feed sources/)
 })
 
 test('health distinguishes degraded sources from a total long-term upstream outage', () => {

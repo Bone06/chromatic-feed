@@ -42,6 +42,17 @@ test('Hibbiki adapter normalizes a release into source and build records', () =>
   assert.equal(result.source.stale, false)
 })
 
+test('Hibbiki includes a valid GitHub asset digest without requiring older assets to have one', () => {
+  const withDigest = structuredClone(release)
+  withDigest.assets[0].digest = `sha256:${'a'.repeat(64)}`
+  const downloads = parseHibbikiRelease(withDigest).build.downloads
+  assert.equal(downloads[0].sha256, 'a'.repeat(64))
+  assert.equal(Object.hasOwn(downloads[1], 'sha256'), false)
+
+  withDigest.assets[0].digest = 'sha256:invalid'
+  assert.throws(() => parseHibbikiRelease(withDigest), /invalid SHA-256 digest/)
+})
+
 test('Hibbiki adapter rejects unexpected tags and incomplete releases', () => {
   assert.throws(
     () => parseHibbikiRelease({ ...release, tag_name: 'latest' }),

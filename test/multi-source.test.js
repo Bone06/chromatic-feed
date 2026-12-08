@@ -47,6 +47,22 @@ test('macchrome adapters recognize Windows, macOS and Linux releases', () => {
   }
 })
 
+test('shared GitHub adapter carries valid asset digests into the feed', () => {
+  const config = MACCHROME_CONFIGS[1]
+  const tag = 'v150.7871.92-M150.0.7871.92-r1639810-macOS'
+  const candidate = release(config.repository, tag, ['Chromium.app.ungoogled-150.0.7871.92.tar.xz'])
+  candidate.assets[0].digest = `sha256:${'b'.repeat(64)}`
+  assert.equal(
+    parseMacchromeReleases([candidate], config, checkedAt).build.downloads[0].sha256,
+    'b'.repeat(64)
+  )
+  candidate.assets[0].digest = 'sha256:invalid'
+  assert.throws(
+    () => parseMacchromeReleases([candidate], config, checkedAt),
+    /invalid SHA-256 digest/
+  )
+})
+
 test('RobRich adapter requires and separates all seven approved variants', () => {
   const version = '151.0.7874.0'
   const revision = '1641382'

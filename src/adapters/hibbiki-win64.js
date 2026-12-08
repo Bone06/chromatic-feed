@@ -1,5 +1,5 @@
 import { fetchJson } from '../http.js'
-import { compareVersions } from './github.js'
+import { compareVersions, parseAssetDigest } from './github.js'
 
 export const HIBBIKI_API_URL =
   'https://api.github.com/repos/Hibbiki/chromium-win64/releases?per_page=30'
@@ -93,11 +93,13 @@ export const parseHibbikiRelease = (input, checkedAt = new Date().toISOString())
       throw new Error(`Download URL is outside the allowed release: ${name}`)
     }
 
+    const sha256 = parseAssetDigest(asset, name)
     return {
       label,
       name,
       size: asset.size,
-      url: downloadUrl.href
+      url: downloadUrl.href,
+      ...(sha256 && { sha256 })
     }
   })
 

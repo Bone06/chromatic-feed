@@ -41,6 +41,11 @@ source failures, reuses only correctly signed cache data, and atomically writes
 a new signed feed. `npm run sign` signs an existing validated feed without
 fetching upstream sources.
 
+For GitHub release assets, the feed includes SHA-256 when the release API
+supplies a valid `sha256:` digest. Older assets and Chromium snapshots may
+have no checksum. The feed signs the published metadata; it does not download
+or independently verify the build archives.
+
 ## Feed contract and signing
 
 The frozen v1 contracts are defined by:

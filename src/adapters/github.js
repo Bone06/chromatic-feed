@@ -34,6 +34,14 @@ export const selectLatest = records => {
   })
 }
 
+export const parseAssetDigest = (asset, label) => {
+  if (asset.digest == null) return undefined
+  if (typeof asset.digest !== 'string' || !/^sha256:[a-f0-9]{64}$/.test(asset.digest)) {
+    throw new Error(`${label} has an invalid SHA-256 digest`)
+  }
+  return asset.digest.slice('sha256:'.length)
+}
+
 export const parseRelease = (input, { repository, tagPattern }) => {
   const release = requireObject(input, 'Release')
   if (release.draft || release.prerelease) return null
@@ -74,7 +82,14 @@ export const parseAsset = ({ label, pattern, record }) => {
       decodeURIComponent(url.pathname.split('/').at(-1)) !== asset.name) {
     throw new Error(`${label} URL is outside the allowed release`)
   }
-  return { label, name: asset.name, size: asset.size, url: url.href }
+  const sha256 = parseAssetDigest(asset, label)
+  return {
+    label,
+    name: asset.name,
+    size: asset.size,
+    url: url.href,
+    ...(sha256 && { sha256 })
+  }
 }
 
 export const createSource = ({ checkedAt, id, name, repository, repositoryUrl }) => ({

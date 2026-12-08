@@ -8,7 +8,6 @@ import { getPreviousFeed } from './previous-feed.js'
 import { getFeedOutputPath } from './paths.js'
 import {
   loadSigningMaterial,
-  loadTrustedPublicKeys,
   signFeed
 } from './signature.js'
 
@@ -23,12 +22,10 @@ const signingMaterial = await loadSigningMaterial({
     resolve(root, '.secrets', 'feed-signing-private.pem'),
   publicKeyPath: resolve(root, 'keys', 'feed-public-key.json')
 })
-const trustedPublicKeys = await loadTrustedPublicKeys(resolve(root, 'keys'))
-
 const previousFeed = await getPreviousFeed({
   localPath: output,
   previousFeedUrl: process.env.PREVIOUS_FEED_URL,
-  trustedPublicKeys
+  activeSigner: { keyId: signingMaterial.keyId, publicJwk: signingMaterial.publicJwk }
 })
 
 const tasks = createSourceTasks(generatedAt)

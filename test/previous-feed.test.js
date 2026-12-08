@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { generateKeyPairSync } from 'node:crypto'
-import { mkdtemp, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { createFeed } from '../src/feed.js'
 import { getPreviousFeed } from '../src/previous-feed.js'
-import { signFeed } from '../src/signature.js'
+import { signFeed, verifyFeedSignature } from '../src/signature.js'
 
 const feed = createFeed({
   generatedAt: '2026-07-21T12:00:00Z',
@@ -32,7 +32,7 @@ const { privateKey, publicKey } = generateKeyPairSync('ec', {
   publicKeyEncoding: { format: 'jwk' }
 })
 const keyId = 'cache-test-key'
-const trustedPublicKeys = { [keyId]: publicKey }
+const activeSigner = { keyId, publicJwk: publicKey }
 const feedText = JSON.stringify(feed)
 const signatureText = JSON.stringify(signFeed({
   feedText, keyId, privateKey, publicJwk: publicKey
@@ -54,14 +54,14 @@ test('getPreviousFeed prefers a valid HTTPS production feed', async () => {
     localPath: join(await mkdtemp(join(tmpdir(), 'feed-')), 'missing.json'),
     previousFeedUrl: 'https://example.com/versions.json',
     fetchImpl: signedFetch,
-    trustedPublicKeys
+    activeSigner
   })
   assert.deepEqual(result, feed)
 })
 
 test('getPreviousFeed rejects an insecure production URL', async () => {
   await assert.rejects(() => getPreviousFeed({
-    localPath: 'missing.json', previousFeedUrl: 'http://example.com/feed.json'
+    localPath: 'missing.json', previousFeedUrl: 'http://example.com/feed.json', activeSigner
   }), /must be an HTTPS URL/)
 })
 
@@ -75,7 +75,7 @@ test('getPreviousFeed falls back to a validated local feed', async () => {
     ),
     localPath,
     previousFeedUrl: 'https://example.com/versions.json',
-    trustedPublicKeys
+    activeSigner
   })
   assert.deepEqual(result, feed)
 })
@@ -84,14 +84,14 @@ test('getPreviousFeed rejects a modified local feed with an old signature', asyn
   const directory = await mkdtemp(join(tmpdir(), 'feed-'))
   const localPath = join(directory, 'versions.json')
   await writeSignedFeed(localPath, `${feedText} `)
-  assert.equal(await getPreviousFeed({ localPath, trustedPublicKeys }), null)
+  assert.equal(await getPreviousFeed({ localPath, activeSigner }), null)
 })
 
 test('getPreviousFeed rejects missing signatures and unknown keys', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'feed-'))
   const localPath = join(directory, 'versions.json')
   await writeFile(localPath, feedText)
-  assert.equal(await getPreviousFeed({ localPath, trustedPublicKeys }), null)
+  assert.equal(await getPreviousFeed({ localPath, activeSigner }), null)
 
   const unknownSignature = JSON.stringify(signFeed({
     feedText, keyId: 'unknown-key', privateKey, publicJwk: publicKey
@@ -102,6 +102,35 @@ test('getPreviousFeed rejects missing signatures and unknown keys', async () => 
     ),
     localPath: join(directory, 'missing.json'),
     previousFeedUrl: 'https://example.com/versions.json',
-    trustedPublicKeys
+    activeSigner
+  }), null)
+})
+
+test('key rotation preserves historical verification and stops remote and local cache reuse', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'feed-rotation-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const localPath = join(directory, 'versions.json')
+  await writeSignedFeed(localPath)
+  const { publicKey: nextPublicKey } = generateKeyPairSync('ec', {
+    namedCurve: 'prime256v1',
+    publicKeyEncoding: { format: 'jwk' }
+  })
+
+  assert.equal(verifyFeedSignature({
+    feedText,
+    signatureDocument: JSON.parse(signatureText),
+    trustedPublicKeys: { [keyId]: publicKey, 'next-key': nextPublicKey }
+  }), true)
+
+  const rotatedSigner = { keyId: 'next-key', publicJwk: nextPublicKey }
+  assert.equal(await getPreviousFeed({
+    localPath,
+    activeSigner: rotatedSigner
+  }), null)
+  assert.equal(await getPreviousFeed({
+    localPath: join(directory, 'missing.json'),
+    previousFeedUrl: 'https://example.com/versions.json',
+    fetchImpl: signedFetch,
+    activeSigner: rotatedSigner
   }), null)
 })

@@ -181,9 +181,10 @@ The generator may fetch and validate the previously published feed from the
 HTTPS `PREVIOUS_FEED_URL`. If that fails, the validated local
 `dist/versions.json` is the fallback. The new feed is replaced atomically
 through a temporary file. A remote or local previous feed may be reused only
-with its valid `.sig` sidecar and a trusted key. Reject missing, invalid or
-unknown-key signatures and signatures for different feed bytes. This prevents
-hosting from laundering manipulated data under the aggregator's signature.
+with a valid `.sig` sidecar that matches the active signing key ID and public
+key. Historical public keys can still verify archived publications. Once
+the active signer changes, the first publication builds its cache from
+successful upstream responses. If none succeed, keep the existing publication.
 
 Snapshot revision notifications within the same version are controlled by a
 separate setting that is off by default. The last seen revision for the

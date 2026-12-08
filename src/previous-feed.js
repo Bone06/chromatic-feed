@@ -16,8 +16,12 @@ export const getPreviousFeed = async ({
   localPath,
   previousFeedUrl,
   fetchImpl,
-  trustedPublicKeys
+  activeSigner
 }) => {
+  const { keyId, publicJwk } = activeSigner
+  if (!keyId || !publicJwk) throw new Error('Active feed public key is required for cache reuse')
+  // Only the active signer may authorize data to be included in a new feed.
+  const trustedPublicKeys = { __proto__: null, [keyId]: publicJwk }
   if (previousFeedUrl) {
     const url = new URL(previousFeedUrl)
     if (url.protocol !== 'https:' || url.username || url.password) {

@@ -131,6 +131,9 @@ the promoted canonical public key.
 
 Back up the outgoing private key on the host, atomically install the validated
 incoming key at the stable private-key path, and run one manual publication.
+The existing feed signed by the outgoing key is ineligible as a generation
+cache. Check the first incoming-key publication for source completeness. If
+no sources succeed, generation leaves the existing publication in place.
 Confirm that the public detached signature contains the incoming key ID, run
 the local health service, and verify the public HTTPS feed before restarting
 the timers. Keep the outgoing key backup and the previous application directory
